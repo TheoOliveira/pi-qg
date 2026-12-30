@@ -24,7 +24,7 @@ const server = createServer(async (req, res) => {
 	requests.push({ url: req.url, headers: req.headers, body: raw ? JSON.parse(raw) : undefined });
 	if (req.url === "/v1/models") {
 		res.setHeader("content-type", "application/json");
-		res.end(JSON.stringify({ data: [{ id: "test-model", context_window: 200_000, max_output_tokens: 8_000 }] }));
+		res.end(JSON.stringify({ data: [{ id: "test-model", context_length: 200_000, max_output_tokens: 8_000 }] }));
 		return;
 	}
 	res.setHeader("content-type", "text/event-stream");

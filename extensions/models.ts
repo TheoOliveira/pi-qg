@@ -13,11 +13,11 @@ function isObject(value: unknown): value is JsonObject {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function positive(...values: unknown[]): number | undefined {
-	return values.find((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0);
+function positive(value: unknown): number | undefined {
+	return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-/** Prices can arrive as numbers or decimal strings. */
+/** Prices are decimal strings in USD per million tokens, the unit Pi uses. */
 function price(...values: unknown[]): number {
 	for (const value of values) {
 		const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
@@ -28,6 +28,13 @@ function price(...values: unknown[]): number {
 
 function strings(value: unknown): string[] {
 	return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+}
+
+/** Efforts come as plain names or as `{ effort }` objects. */
+function reasoningEfforts(entry: JsonObject): string[] {
+	const names = strings(entry.reasoning_efforts);
+	if (names.length > 0 || !Array.isArray(entry.supported_reasoning_levels)) return names;
+	return strings(entry.supported_reasoning_levels.map((level) => (isObject(level) ? level.effort : level)));
 }
 
 /** Offer only the efforts the catalog lists; with no list, keep Pi's defaults. */
@@ -42,29 +49,29 @@ function thinkingLevelMap(efforts: string[]): ChatModelConfig["thinkingLevelMap"
 export function toPiModel(entry: unknown): ChatModelConfig | undefined {
 	if (!isObject(entry) || typeof entry.id !== "string" || entry.id === "") return undefined;
 	if (entry.type === "image" || entry.type === "video") return undefined;
-	const endpoints = strings(entry.supported_endpoints);
-	if (endpoints.length > 0 && !endpoints.some((endpoint) => endpoint.includes("chat"))) return undefined;
-	if (entry.tools === false) return undefined;
+	const capabilities = isObject(entry.capabilities) ? entry.capabilities : {};
+	if (capabilities.tools === false) return undefined;
 
 	const pricing = isObject(entry.pricing) ? entry.pricing : {};
-	const contextWindow = positive(entry.context_window, entry.context_length) ?? DEFAULT_CONTEXT_WINDOW;
+	const contextWindow = positive(entry.context_length) ?? DEFAULT_CONTEXT_WINDOW;
 	const maxTokens = Math.min(positive(entry.max_output_tokens) ?? DEFAULT_MAX_TOKENS, contextWindow);
-	const efforts = strings(entry.reasoning_efforts);
-	const vision = entry.vision === true || strings(entry.input_modalities).includes("image");
+	const efforts = reasoningEfforts(entry);
+	const vision = capabilities.vision === true || strings(entry.input_modalities).includes("image");
 	const levels = thinkingLevelMap(efforts);
 
 	return {
 		type: "chat",
 		id: entry.id,
-		name: typeof entry.name === "string" && entry.name ? entry.name : entry.id,
-		reasoning: entry.reasoning === true || efforts.length > 0,
+		name: typeof entry.display_name === "string" && entry.display_name ? entry.display_name : entry.id,
+		reasoning: capabilities.reasoning === true || entry.reasoning === true || efforts.length > 0,
 		...(levels && { thinkingLevelMap: levels }),
 		input: vision ? ["text", "image"] : ["text"],
 		cost: {
 			input: price(pricing.input),
 			output: price(pricing.output),
 			cacheRead: price(pricing.cached_input, pricing.input),
-			cacheWrite: price(pricing.cache_write, pricing.input),
+			// The API publishes no cache-write price, so it counts as normal input.
+			cacheWrite: price(pricing.input),
 		},
 		contextWindow,
 		maxTokens,

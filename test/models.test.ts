@@ -5,15 +5,16 @@ import { DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_TOKENS, parseCatalog, toPiModel } f
 test("maps a full catalog entry", () => {
 	const model = toPiModel({
 		id: "example-model",
-		context_window: 1_000_000,
+		display_name: "Example Model",
+		context_length: 1_000_000,
 		max_output_tokens: 64_000,
-		tools: true,
-		vision: true,
-		reasoning: true,
+		capabilities: { tools: true, vision: true, reasoning: true },
 		reasoning_efforts: ["low", "high"],
-		pricing: { input: 0.25, output: "1.25", cached_input: 0.025 },
+		pricing: { currency: "USD", input: "0.25", output: "1.25", cached_input: "0.025" },
 	});
 	assert.ok(model);
+	assert.equal(model.name, "Example Model");
+	assert.equal(model.reasoning, true);
 	assert.equal(model.contextWindow, 1_000_000);
 	assert.equal(model.maxTokens, 64_000);
 	assert.deepEqual(model.input, ["text", "image"]);
@@ -23,7 +24,7 @@ test("maps a full catalog entry", () => {
 });
 
 test("falls back when the spec is null", () => {
-	const model = toPiModel({ id: "x", context_window: null, max_output_tokens: null, vision: null, reasoning: null, pricing: null });
+	const model = toPiModel({ id: "x", context_length: null, max_output_tokens: null, capabilities: null, pricing: null });
 	assert.ok(model);
 	assert.equal(model.contextWindow, DEFAULT_CONTEXT_WINDOW);
 	assert.equal(model.maxTokens, DEFAULT_MAX_TOKENS);
@@ -37,9 +38,8 @@ test("leaves out models Pi cannot chat with", () => {
 		data: [
 			{ id: "image", type: "image" },
 			{ id: "video", type: "video" },
-			{ id: "no-tools", tools: false },
-			{ id: "other", supported_endpoints: ["/v1/images/generations"] },
-			{ id: "chat", supported_endpoints: ["/v1/chat/completions"] },
+			{ id: "no-tools", capabilities: { tools: false } },
+			{ id: "chat", type: null },
 			null,
 		],
 	};
@@ -48,4 +48,11 @@ test("leaves out models Pi cannot chat with", () => {
 
 test("rejects an unexpected body", () => {
 	assert.throws(() => parseCatalog({ error: "nope" }), /unexpected response/);
+});
+
+test("reads efforts given as objects", () => {
+	const model = toPiModel({ id: "x", supported_reasoning_levels: [{ effort: "medium" }] });
+	assert.equal(model?.reasoning, true);
+	assert.equal(model?.thinkingLevelMap?.medium, "medium");
+	assert.equal(model?.thinkingLevelMap?.high, null);
 });
