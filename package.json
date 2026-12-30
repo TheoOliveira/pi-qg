@@ -1,0 +1,35 @@
+{
+  "name": "pi-qg",
+  "version": "0.1.0",
+  "description": "Quebra-Galho (quebragalho.dev) as an LLM provider in the Pi coding agent",
+  "type": "module",
+  "license": "MIT",
+  "author": "Théo Oliveira (https://github.com/TheoOliveira)",
+  "homepage": "https://github.com/TheoOliveira/pi-qg#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheoOliveira/pi-qg.git"
+  },
+  "bugs": "https://github.com/TheoOliveira/pi-qg/issues",
+  "keywords": ["pi-package", "pi", "pi-extension", "quebragalho", "quebra-galho", "llm", "provider"],
+  "files": ["extensions", "CHANGELOG.md"],
+  "pi": {
+    "extensions": ["./extensions/index.ts"]
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "npm run typecheck && npm test"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.12.0",
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.0"
+  }
+}
